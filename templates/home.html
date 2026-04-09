@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block header_class %}home-header{% endblock %}
+
+{% block content %}
+<section class="home-hero">
+    <h1 id="logoCenter">DeMorph</h1>
+    
+    <div class="hero-content" id="heroContent">
+        <h1>Advanced Facial <span class="gradient-text">Morphing</span> Detection</h1>
+        <p>AI-powered deep learning system designed to seamlessly identify subtle manipulation patterns and protect your digital identity with military-grade precision.</p>
+        
+        <div class="feature-grid">
+            <div class="feature-card">
+                <i class="fa-solid fa-microchip feature-icon"></i>
+                <h3>Deep Learning</h3>
+                <p>State-of-the-art EfficientNet CNN customized to detect microscopic artifacts unseen by the human eye.</p>
+            </div>
+            
+            <div class="feature-card">
+                <i class="fa-solid fa-bolt feature-icon"></i>
+                <h3>Real-Time Processing</h3>
+                <p>Ultra-fast facial preprocessing and manipulation detection deployed instantly.</p>
+            </div>
+            
+            <div class="feature-card">
+                <i class="fa-solid fa-shield-halved feature-icon"></i>
+                <h3>Identity Security</h3>
+                <p>Prevent identity fraud systematically by catching deepfakes and morphs at the border.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const logoCenter = document.getElementById("logoCenter");
+        const headerLogo = document.getElementById("headerLogo");
+        const heroContent = document.getElementById("heroContent");
+        
+        // 1. Wait a bit, then move the logo to the header position
+        setTimeout(() => {
+            logoCenter.classList.add("move-logo-top-left");
+        }, 1500);
+
+        // 2. Fade out center logo, fade in header logo, reveal content
+        setTimeout(() => {
+            logoCenter.style.opacity = "0";
+            headerLogo.style.opacity = "1";
+            heroContent.classList.add("show");
+        }, 2700); // 1500 + 1200 transition time
+        
+        // Initialize tsParticles for the neural network effect
+        tsParticles.load("particles-js", {
+            preset: "triangles",
+            particles: {
+                color: { value: ["#00f2fe", "#4facfe"] },
+                links: { color: "#00f2fe", opacity: 0.2 },
+                number: { value: 60 },
+                opacity: { value: 0.3 },
+                size: { value: { min: 1, max: 3 } },
+                move: { speed: 1.5 }
+            },
+            background: {
+                color: "transparent"
+            }
+        });
+    });
+</script>
+{% endblock %}

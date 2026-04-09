@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detect-container" style="animation: fade-in-up 0.8s ease-out;">
+    <div class="detect-header">
+        <h1>Face Morphing Detection</h1>
+        <p>Upload a facial image or capture a live photo to analyze authenticity and detect morphing artifacts.</p>
+    </div>
+
+    <div class="detect-panels">
+        <!-- Input Panel -->
+        <div class="panel">
+            <h2><i class="fa-solid fa-cloud-arrow-up"></i> Provide Image</h2>
+            
+            <div class="upload-tabs">
+                <div class="upload-tab active" id="tabUpload" onclick="setMode('upload')">File Upload</div>
+                <div class="upload-tab" id="tabCamera" onclick="setMode('camera')">Live Camera</div>
+            </div>
+
+            <form action="/detect" method="POST" enctype="multipart/form-data" id="detectForm">
+                
+                <!-- File Upload Area -->
+                <div id="uploadArea" class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <i class="fa-solid fa-file-image upload-icon"></i>
+                    <h3>Drag & Drop or Click</h3>
+                    <p style="color: var(--text-muted); margin-top: 5px;">Supports JPG, PNG (Max 5MB)</p>
+                    <input type="file" name="image" id="fileInput" accept="image/*" style="display:none;" onchange="previewFile()">
+                    
+                    <div id="filePreview" style="display:none; margin-top:15px;">
+                        <span id="fileName" style="color:var(--accent-primary); font-weight:600; font-size: 14px;"></span>
+                    </div>
+                </div>
+
+                <!-- Camera Area -->
+                <div id="cameraArea" style="display:none; text-align:center;">
+                    <video id="videoElement" class="camera-view" autoplay playsinline></video>
+                    <canvas id="canvasElement" style="display:none;"></canvas>
+                    <input type="hidden" name="camera_image" id="cameraImageInput">
+                    
+                    <div id="cameraControls" class="camera-controls">
+                        <button type="button" class="btn-primary" onclick="capturePhoto()">
+                            <i class="fa-solid fa-camera"></i> Capture Photo
+                        </button>
+                    </div>
+                    
+                    <div id="cameraPreview" style="display:none;">
+                        <img id="capturedImg" style="width:100%; border-radius:16px; border:1px solid var(--glass-border); margin-bottom:15px; display:block;">
+                        <button type="button" class="btn-outline" onclick="retakePhoto()" style="padding: 8px 15px; font-size:14px; margin-top: 10px;">
+                            <i class="fa-solid fa-rotate-right"></i> Retake
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary auth-btn" id="analyzeBtn" style="margin-top:10px;">
+                    <i class="fa-solid fa-microscope"></i> Analyze Image
+                </button>
+                
+                <!-- loading state -->
+                <div id="loadingState" style="display:none; text-align:center; padding: 20px;">
+                    <div id="scanWrapper" style="display:none; margin-bottom: 20px;">
+                        <div class="scan-container">
+                            <img id="scanPreviewImg" src="" alt="Scanning...">
+                            <div class="scanning-line"></div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-circle-notch fa-spin" style="font-size:30px; color:var(--accent-primary); margin-bottom:15px;" id="loadingSpinner"></i>
+                    <p style="color:var(--text-main); font-weight:600;">Analyzing morphological artifacts...</p>
+                </div>
+            </form>
+        </div>
+
+        <!-- Result Panel -->
+        <div class="panel">
+            <h2><i class="fa-solid fa-chart-pie"></i> Analysis Details</h2>
+            
+            <div class="result-box">
+                {% if score is not none %}
+                    {% set deg = score * 360 %}
+                    {% set is_real = score >= 0.65 %}
+                    {% set is_suspicious = score >= 0.45 and score < 0.65 %}
+                    
+                    {% set color = '#2ed573' if is_real else ('#ffa502' if is_suspicious else '#ff4757') %}
+
+                    {% if image %}
+                        <div class="uploaded-preview" style="margin-bottom: 30px;">
+                            <img src="{{ url_for('uploaded_file', filename=image) }}" alt="Analyzed face" style="margin-top:0;">
+                        </div>
+                    {% endif %}
+                    
+                    <div class="score-circle-wrapper">
+                        <div class="score-circle" id="resultCircle" style="--score-deg: {{ deg }}deg; --score-color: {{ color }};">
+                            <div class="score-content">
+                                <div class="score-value" style="color: {{ color }}">{{ (score * 100) | round(1) }}<span style="font-size:24px">%</span></div>
+                                <span class="score-label">Authenticity</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if is_real %}
+                        <div class="result-badge badge-real"><i class="fa-solid fa-circle-check"></i> REAL FACE</div>
+                    {% elif is_suspicious %}
+                        <div class="result-badge" style="background: rgba(255, 165, 2, 0.15); color: #ffa502; border: 1px solid #ffa502;"><i class="fa-solid fa-triangle-exclamation"></i> SUSPICIOUS</div>
+                    {% else %}
+                        <div class="result-badge badge-fake"><i class="fa-solid fa-skull-crossbones"></i> MORPHED FACE</div>
+                    {% endif %}
+                    
+                {% else %}
+                    <div class="empty-state">
+                        <i class="fa-solid fa-robot"></i>
+                        <p style="max-width:250px;">Upload or capture an image to see the morph detection analysis here.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentMode = 'upload';
+    let stream = null;
+
+    function setMode(mode) {
+        currentMode = mode;
+        const uploadArea = document.getElementById("uploadArea");
+        const cameraArea = document.getElementById("cameraArea");
+        const tabUpload = document.getElementById("tabUpload");
+        const tabCamera = document.getElementById("tabCamera");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+
+        if(mode === 'upload') {
+            uploadArea.style.display = "block";
+            cameraArea.style.display = "none";
+            tabUpload.classList.add("active");
+            tabCamera.classList.remove("active");
+            analyzeBtn.style.display = "block";
+            stopCamera();
+        } else {
+            uploadArea.style.display = "none";
+            cameraArea.style.display = "block";
+            tabUpload.classList.remove("active");
+            tabCamera.classList.add("active");
+            startCamera();
+        }
+    }
+
+    // File Upload handling
+    function previewFile() {
+        const file = document.getElementById('fileInput').files[0];
+        if(file) {
+            document.getElementById('filePreview').style.display = "block";
+            document.getElementById('fileName').innerText = file.name;
+            document.getElementById('fileInput').parentElement.style.borderColor = "var(--accent-primary)";
+            document.getElementById('cameraImageInput').value = ""; // clear camera if any
+        }
+    }
+
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        if(e.dataTransfer.files.length) {
+            document.getElementById('fileInput').files = e.dataTransfer.files;
+            previewFile();
+        }
+    });
+
+    // Camera handling
+    async function startCamera() {
+        const video = document.getElementById('videoElement');
+        const controls = document.getElementById('cameraControls');
+        const preview = document.getElementById('cameraPreview');
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        
+        video.style.display = "block";
+        controls.style.display = "block";
+        preview.style.display = "none";
+        analyzeBtn.style.display = "none";
+        
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+            video.srcObject = stream;
+        } catch(err) {
+            console.error("Camera error:", err);
+            alert("Could not access camera. Please allow permissions in your browser.");
+            setMode('upload');
+        }
+    }
+
+    function stopCamera() {
+        if(stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+    }
+
+    function capturePhoto() {
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvasElement');
+        const img = document.getElementById('capturedImg');
+        const input = document.getElementById('cameraImageInput');
+        
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        img.src = dataUrl;
+        input.value = dataUrl;
+        
+        // Clear file input
+        document.getElementById('fileInput').value = "";
+        
+        video.style.display = "none";
+        document.getElementById('cameraControls').style.display = "none";
+        document.getElementById('cameraPreview').style.display = "block";
+        document.getElementById("analyzeBtn").style.display = "block";
+        
+        stopCamera();
+    }
+
+    function retakePhoto() {
+        document.getElementById('cameraImageInput').value = "";
+        startCamera();
+    }
+    
+    // Form submission UI with Scanning Reveal & AJAX
+    document.getElementById("detectForm").addEventListener("submit", function(e) {
+        e.preventDefault(); // Prevent full page reload
+        
+        document.getElementById("analyzeBtn").style.display = "none";
+        document.getElementById("uploadArea").style.display = "none";
+        document.getElementById("cameraArea").style.display = "none";
+        document.querySelector(".upload-tabs").style.display = "none";
+        document.getElementById("loadingState").style.display = "block";
+        
+        const scanWrapper = document.getElementById("scanWrapper");
+        const scanPreviewImg = document.getElementById("scanPreviewImg");
+        const loadingSpinner = document.getElementById("loadingSpinner");
+        
+        let imgSrc = "";
+        
+        if (currentMode === 'upload') {
+            const file = document.getElementById('fileInput').files[0];
+            if (file) {
+                imgSrc = URL.createObjectURL(file);
+            }
+        } else {
+            imgSrc = document.getElementById('cameraImageInput').value;
+        }
+        
+        if (imgSrc) {
+            scanPreviewImg.src = imgSrc;
+            scanWrapper.style.display = "block";
+            loadingSpinner.style.display = "none"; // Hide generic spinner if we have image
+        }
+        
+        // Execute AJAX request
+        const formData = new FormData(this);
+        
+        fetch('/api/detect', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById("loadingState").style.display = "none";
+            const resultBox = document.querySelector('.result-box');
+            
+            if (data.success) {
+                let color = '#ff4757';
+                let badgeClass = 'badge-fake';
+                let icon = '<i class="fa-solid fa-skull-crossbones"></i>';
+                let bgStyle = '';
+                
+                if (data.score >= 0.65) {
+                    color = '#2ed573';
+                    badgeClass = 'badge-real';
+                    icon = '<i class="fa-solid fa-circle-check"></i>';
+                } else if (data.score >= 0.45) {
+                    color = '#ffa502';
+                    badgeClass = '';
+                    bgStyle = 'background: rgba(255, 165, 2, 0.15); color: #ffa502; border: 1px solid #ffa502;';
+                    icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                }
+                
+                const deg = data.score * 360;
+                const percent = (data.score * 100).toFixed(1);
+                
+                let html = `
+                    <div class="uploaded-preview" style="margin-bottom: 30px;">
+                        <img src="/uploads/${data.image}" alt="Analyzed face" style="margin-top:0;">
+                    </div>
+                `;
+                
+                html += `
+                    <div class="score-circle-wrapper">
+                        <div class="score-circle" id="resultCircle" style="--score-deg: 0deg; --score-color: ${color};">
+                            <div class="score-content">
+                                <div class="score-value" style="color: ${color}">${percent}<span style="font-size:24px">%</span></div>
+                                <span class="score-label">Authenticity</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="result-badge ${badgeClass}" style="${bgStyle}">${icon} ${data.result}</div>
+                    <button type="button" class="btn-outline" style="margin-top:30px;" onclick="location.reload()"><i class="fa-solid fa-rotate-right"></i> Scan Another</button>
+                `;
+                
+                resultBox.innerHTML = html;
+                
+                // Animate score smoothly
+                setTimeout(() => {
+                    const rc = document.getElementById("resultCircle");
+                    if(rc) rc.style.setProperty('--score-deg', deg + 'deg');
+                }, 150);
+                
+            } else {
+                resultBox.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fa-solid fa-triangle-exclamation" style="color:#ff4757; opacity:1;"></i>
+                        <p style="color:#ff4757; font-size:18px; font-weight:600; margin-bottom: 15px;">Analysis Failed</p>
+                        <p style="max-width:280px; font-size:15px; line-height:1.5;">${data.error}</p>
+                        <button type="button" class="btn-outline" style="margin-top:25px;" onclick="location.reload()"><i class="fa-solid fa-rotate-left"></i> Try Again</button>
+                    </div>
+                `;
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            document.getElementById("loadingState").style.display = "none";
+            document.querySelector('.result-box').innerHTML = `
+                <div class="empty-state">
+                    <i class="fa-solid fa-wifi" style="color:#ff4757; opacity:1;"></i>
+                    <p style="color:#ff4757; font-weight:600; margin-bottom:10px;">Connection Error</p>
+                    <button type="button" class="btn-outline" style="margin-top:20px;" onclick="location.reload()">Try Again</button>
+                </div>
+            `;
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="auth-container" style="animation: fade-in-up 0.8s ease-out;">
+    <div class="auth-box">
+        <div class="auth-tabs">
+            <div class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Login</div>
+            <div class="auth-tab" id="tabSignup" onclick="switchTab('signup')">Sign Up</div>
+        </div>
+        
+        <div class="auth-slider">
+            <div class="auth-form-wrap" id="formWrap">
+            <!-- Login Form -->
+            <div class="auth-form">
+                <form action="/login" method="POST">
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" name="email" required placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="password" required placeholder="Enter your password">
+                    </div>
+                    <button type="submit" class="btn-primary auth-btn">Secure Login <i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+                    <p style="text-align:center; margin-top:15px; font-size:14px; color:var(--text-muted); cursor:pointer; transition:0.3s;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-muted)'" onclick="switchTab('signup')">Don't have an account? Sign up</p>
+                </form>
+            </div>
+            
+            <!-- Signup Form -->
+            <div class="auth-form">
+                <form action="/signup" method="POST">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" name="name" required placeholder="John Doe">
+                    </div>
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" name="email" required placeholder="john@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="password" required placeholder="Create a password">
+                    </div>
+                    <button type="submit" class="btn-primary auth-btn">Create Account <i class="fa-solid fa-user-plus"></i></button>
+                    <p style="text-align:center; margin-top:15px; font-size:14px; color:var(--text-muted); cursor:pointer; transition:0.3s;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-muted)'" onclick="switchTab('login')">Already have an account? Log in</p>
+                </form>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function switchTab(tab) {
+        const wrap = document.getElementById("formWrap");
+        const tabLogin = document.getElementById("tabLogin");
+        const tabSignup = document.getElementById("tabSignup");
+        
+        if(tab === 'login') {
+            wrap.style.transform = "translateX(0)";
+            tabLogin.classList.add("active");
+            tabSignup.classList.remove("active");
+        } else {
+            wrap.style.transform = "translateX(-50%)"; // Slide left 50%
+            tabSignup.classList.add("active");
+            tabLogin.classList.remove("active");
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeMorph</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <div class="noise-overlay"></div>
+    <div id="glowCursor"></div>
+
+    <div class="circles-bg" id="particles-js">
+        <!-- Optional fallback circles if particles take time to load -->
+        <div class="circle circle-1"></div>
+        <div class="circle circle-2"></div>
+    </div>
+
+    <!-- The Header -->
+    <header id="mainHeader" class="{% block header_class %}{% endblock %}">
+        <div class="logo-container">
+            <a href="/" id="headerLogo" class="{% block logo_class %}{% endblock %}">DeMorph</a>
+        </div>
+        
+        <nav class="nav-links">
+            {% if session.get('user') %}
+                <span class="user-greeting">Hi, {{ session.get('name', 'User').split(' ')[0] }}</span>
+                <a href="/detect" class="nav-link {% if request.path == '/detect' %}active-nav{% endif %}"><i class="fa-solid fa-expand"></i> Detect</a>
+                <a href="/history" class="nav-link {% if request.path == '/history' %}active-nav{% endif %}"><i class="fa-solid fa-clock-rotate-left"></i> History</a>
+                <a href="/logout" class="nav-btn btn-outline">Logout</a>
+            {% else %}
+                <a href="/login" class="nav-btn btn-primary">Login / Sign up</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="page-content">
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-container">
+              {% for category, message in messages %}
+                <div class="flash-msg flash-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- About Us Section (Revealed on Scroll) -->
+    <footer id="aboutSection" class="reveal-on-scroll">
+        <div class="container footer-content">
+            <h2><span class="gradient-text">About</span> DeMorph</h2>
+            <p>
+                DeMorph is an AI-powered system designed to detect facial morphing attacks 
+                used in identity fraud. Using deep learning and computer vision techniques, 
+                the system analyzes facial patterns to identify subtle morph artifacts 
+                that are difficult for humans to detect. Building the future of security assessment.
+            </p>
+            <div class="footer-bottom">
+                &copy; {{ range(2023, 2027) | last }} DeMorph. All Rights Reserved.
+            </div>
+        </div>
+    </footer>
+
+    <!-- Global Scripts -->
+    <script>
+        // Scroll reveal logic
+        document.addEventListener("DOMContentLoaded", () => {
+            // Custom Cursor Logic
+            const cursor = document.getElementById('glowCursor');
+            document.addEventListener('mousemove', (e) => {
+                cursor.style.left = e.clientX + 'px';
+                cursor.style.top = e.clientY + 'px';
+            });
+
+            const interactables = document.querySelectorAll('a, button, input, .upload-area, .auth-tab');
+            interactables.forEach(el => {
+                el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+                el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+            });
+
+            // Scroll reveal logic
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if(entry.isIntersecting){
+                        entry.target.classList.add("revealed");
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            const revealElements = document.querySelectorAll(".reveal-on-scroll");
+            revealElements.forEach((el) => observer.observe(el));
+            
+            // Auto hide flash messages
+            const flashes = document.querySelectorAll('.flash-msg');
+            if(flashes.length > 0) {
+                setTimeout(() => {
+                    flashes.forEach(flash => {
+                        flash.style.opacity = '0';
+                        flash.style.transform = 'translateY(-20px)';
+                        setTimeout(() => flash.remove(), 500);
+                    });
+                }, 3500);
+            }
+        });
+    </script>
+    
+    <!-- Particles.js library -->
+    <script src="https://cdn.jsdelivr.net/npm/tsparticles-preset-triangles@2.12.0/tsparticles.preset.triangles.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
